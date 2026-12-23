@@ -27,7 +27,6 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import io
           import zipfile
           from pathlib import Path
 
@@ -38,10 +37,8 @@ jobs:
           with zipfile.ZipFile(zip_path) as archive:
               for original_name in archive.namelist():
                   name = original_name.replace("\\", "/")
-
                   if not name or name.endswith("/"):
                       continue
-
                   destination = output_dir / name
                   destination.parent.mkdir(parents=True, exist_ok=True)
                   destination.write_bytes(archive.read(original_name))
@@ -53,7 +50,7 @@ jobs:
           test -f src/Raizoku.xcodeproj/project.pbxproj
           test -f src/compilar.sh
           test -f src/Raizoku/Galeria.swift
-          grep -q "presentLimitedLibraryPicker(from:" src/Raizoku/Galeria.swift
+          grep -q "presentLimitedLibraryPickerFromViewController" src/Raizoku/Galeria.swift
 
       - name: Compilar o IPA
         shell: bash
@@ -67,7 +64,6 @@ jobs:
         run: |
           echo "Conteúdo da pasta de saída:"
           find src/build/saida -maxdepth 3 -type f -print || true
-
           if ! find src/build/saida -type f -name "*.ipa" -print -quit | grep -q ".ipa"; then
             echo "Erro: nenhum ficheiro IPA foi produzido."
             exit 1
