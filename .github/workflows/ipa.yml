@@ -1,0 +1,131 @@
+
+name: Gerar o .ipa
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipa-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compilar Raizoku iOS 1.1.2
+    runs-on: macos-26
+
+    steps:
+      - name: Obter o repositório
+        uses: actions/checkout@v7
+
+      - name: Extrair o projecto iOS
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          zip_path = Path("raizoku-ios-1.1.2.zip")
+          output_dir = Path("src")
+
+          if not zip_path.exists():
+              raise SystemExit("Erro: ZIP não encontrado.")
+
+          output_dir.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(zip_path) as archive:
+              for original_name in archive.namelist():
+                  name = original_name.replace("\\", "/")
+
+                  if not name or name.endswith("/"):
+                      continue
+
+                  destination = output_dir / name
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  destination.write_bytes(archive.read(original_name))
+
+          print("Projecto extraído com sucesso.")
+          PY
+
+      - name: Corrigir Galeria.swift
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          file = Path("src/Raizoku/Galeria.swift")
+
+          if not file.exists():
+              raise SystemExit("Galeria.swift não encontrado.")
+
+          content = file.read_text(encoding="utf-8")
+
+          antigo = "NSSelectorFromString('presentLimitedLibraryPickerFromViewController:')"
+          correto = 'NSSelectorFromString("presentLimitedLibraryPickerFromViewController:")'
+
+          if antigo in content:
+              content = content.replace(antigo, correto)
+              file.write_text(content, encoding="utf-8")
+              print("Aspas corrigidas automaticamente.")
+          else:
+              print("Nenhuma correção necessária.")
+
+          if antigo in file.read_text(encoding="utf-8"):
+              raise SystemExit("Erro: seletor com aspas simples permanece.")
+
+          print("Galeria.swift validado.")
+          PY
+
+      - name: Validar o projecto
+        shell: bash
+        run: |
+          set -e
+
+          test -f src/Raizoku.xcodeproj/project.pbxproj
+          test -f src/compilar.sh
+          test -f src/Raizoku/Galeria.swift
+
+          grep -q "presentLimitedLibraryPicker" src/Raizoku/Galeria.swift
+
+          echo "Projecto validado."
+          echo "Versão do Xcode:"
+          xcodebuild -version
+
+      - name: Compilar o IPA
+        shell: bash
+        run: |
+          set -e
+          cd src
+          chmod +x compilar.sh
+          bash compilar.sh
+
+      - name: Verificar o resultado
+        shell: bash
+        run: |
+          set -e
+
+          echo "Conteúdo da pasta de saída:"
+          find src/build/saida -maxdepth 3 -type f -print
+
+          IPA=$(find src/build/saida -type f -name "*.ipa" -print -quit)
+
+          if [ -z "$IPA" ]; then
+            echo "Erro: nenhum ficheiro IPA foi produzido."
+            exit 1
+          fi
+
+          echo "IPA encontrado: $IPA"
+
+      - name: Publicar o IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: raizoku-iphone-1.1.2
+          path: src/build/saida/*.ipa
+          if-no-files-found: error
+          retention-days: 7
