@@ -30,7 +30,7 @@ jobs:
           import zipfile
           from pathlib import Path
 
-          zip_path = Path("raizoku-ios-1.1.2-corrigido.zip")
+          zip_path = Path("raizoku-ios-1.1.2.zip")
           output_dir = Path("src")
           output_dir.mkdir(parents=True, exist_ok=True)
 
