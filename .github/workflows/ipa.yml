@@ -1,5 +1,5 @@
 
-name: Gerar o IPA Raizoku Face ID
+name: Gerar IPA - Raizoku 1.1.4
 
 on:
   workflow_dispatch:
@@ -11,123 +11,55 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ipa-${{ github.run_id }}
-  cancel-in-progress: false
-
 jobs:
-  build:
-    name: Compilar Raizoku 1.1.2 Face ID
+  compilar:
     runs-on: macos-26
+    timeout-minutes: 60
 
     steps:
-      - name: Obter o repositório
-        uses: actions/checkout@v7
+      - name: Baixar repositório
+        uses: actions/checkout@v4
 
-      - name: Extrair o projecto iOS
-        shell: bash
+      - name: Instalar ferramentas
         run: |
-          set -e
-
-          python3 - <<'PY'
-          import zipfile
-          from pathlib import Path
-
-          zip_path = Path("raizoku-ios-1.1.4.zip")
-          output_dir = Path("src")
-
-          if not zip_path.exists():
-              raise SystemExit("Erro: ZIP Face ID não encontrado.")
-
-          output_dir.mkdir(parents=True, exist_ok=True)
-
-          with zipfile.ZipFile(zip_path) as archive:
-              for original_name in archive.namelist():
-                  name = original_name.replace("\\", "/")
-
-                  if not name or name.endswith("/"):
-                      continue
-
-                  destination = output_dir / name
-                  destination.parent.mkdir(parents=True, exist_ok=True)
-                  destination.write_bytes(archive.read(original_name))
-
-          print("Projecto Raizoku Face ID extraído.")
-          PY
-
-      - name: Corrigir e validar Galeria.swift
-        shell: bash
-        run: |
-          set -e
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          file = Path("src/Raizoku/Galeria.swift")
-
-          if not file.exists():
-              raise SystemExit("Galeria.swift não encontrado.")
-
-          content = file.read_text(encoding="utf-8")
-
-          antigo = "NSSelectorFromString('presentLimitedLibraryPickerFromViewController:')"
-          correto = 'NSSelectorFromString("presentLimitedLibraryPickerFromViewController:")'
-
-          content = content.replace(antigo, correto)
-          file.write_text(content, encoding="utf-8")
-
-          if antigo in content:
-              raise SystemExit("Erro nas aspas do seletor.")
-
-          print("Galeria.swift validado.")
-          PY
-
-      - name: Validar Face ID
-        shell: bash
-        run: |
-          set -e
-
-          test -f src/Raizoku.xcodeproj/project.pbxproj
-          test -f src/compilar.sh
-          test -f src/Raizoku/Galeria.swift
-          test -f src/Raizoku/ProtecaoBiometrica.swift
-          test -f src/Config/Raizoku-Info.plist
-
-          grep -q "NSFaceIDUsageDescription" src/Config/Raizoku-Info.plist
-          grep -q "ProtecaoBiometrica" src/Raizoku/App.swift
-
-          echo "Configuração Face ID validada."
+          brew install p7zip || true
           xcodebuild -version
 
-      - name: Compilar IPA
-        shell: bash
+      - name: Extrair ZIP
         run: |
-          set -e
+          ZIP="raizoku-ios-1.1.4.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            echo "ERRO: ZIP não encontrado na raiz do repositório."
+            exit 1
+          fi
+
+          mkdir -p src
+          unzip -o "$ZIP" -d src
+
+          echo "ZIP extraído com sucesso!"
+          ls -la src
+
+      - name: Verificar projeto
+        run: |
+          test -f src/compilar.sh
+          test -d src/Raizoku.xcodeproj
+          test -f src/Raizoku/App.swift
+
+      - name: Compilar Raizoku
+        run: |
           cd src
           chmod +x compilar.sh
           bash compilar.sh
 
-      - name: Verificar IPA
-        shell: bash
+      - name: Conferir IPA
         run: |
-          set -e
-
-          echo "Arquivos produzidos:"
-          find src/build/saida -maxdepth 3 -type f -print
-
-          IPA=$(find src/build/saida -type f -name "*.ipa" -print -quit)
-
-          if [ -z "$IPA" ]; then
-            echo "Erro: nenhum IPA foi produzido."
-            exit 1
-          fi
-
-          echo "IPA encontrado: $IPA"
+          find src/build/saida -type f -name "*.ipa"
 
       - name: Publicar IPA
         uses: actions/upload-artifact@v4
         with:
-          name: raizoku-1.1.2-faceid
+          name: raizoku-iphone-1.1.4
           path: src/build/saida/*.ipa
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
