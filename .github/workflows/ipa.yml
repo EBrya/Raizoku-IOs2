@@ -27,7 +27,7 @@ jobs:
 
       - name: Extrair ZIP
         run: |
-          ZIP="raizoku-ios-1.1.4.zip"
+          ZIP="raizoku-ios-1.2.0.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ERRO: ZIP não encontrado na raiz do repositório."
