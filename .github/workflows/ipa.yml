@@ -27,7 +27,7 @@ jobs:
 
       - name: Extrair ZIP
         run: |
-          ZIP="raizoku-ios-1.2.3.zip"
+          ZIP="raizoku-ios-1.2.6.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ERRO: ZIP não encontrado na raiz do repositório."
@@ -59,7 +59,7 @@ jobs:
       - name: Publicar IPA
         uses: actions/upload-artifact@v4
         with:
-          name: raizoku-iphone-1.1.4
+          name: vortex-ios-1.2.6.zip
           path: src/build/saida/*.ipa
           if-no-files-found: error
           retention-days: 14
