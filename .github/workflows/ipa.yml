@@ -27,7 +27,7 @@ jobs:
 
       - name: Extrair ZIP
         run: |
-          ZIP="raizoku-iphone-1.3.2.zip"
+          ZIP="raizoku-iphone-1.3.5.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ERRO: ZIP não encontrado na raiz do repositório."
@@ -59,7 +59,7 @@ jobs:
       - name: Publicar IPA
         uses: actions/upload-artifact@v4
         with:
-          name: agorasoamanha-iphone-1.3.2.zip
+          name: rhayssa-iphone-1.3.5.zip
           path: src/build/saida/*.ipa
           if-no-files-found: error
           retention-days: 14
